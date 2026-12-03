@@ -11,8 +11,9 @@
 //
 //  Clients, fixed priority at each command slot:
 //    S  screen_rotate (clk): single-beat writes, ignores BUSY -> SDEPTH-deep FIFO (full: newest replaces the last entry)
-//    G  ddr_rom's own DDRAM port (clk_sys): single beats, at most one read outstanding (game ROM data, index-0
-//       download mirror). Bridged: the command is taken on the clk edge in the middle of a clk_sys cycle (BUSY to
+//    G  ddr_rom's own DDRAM port (clk_sys): single beats, at most G_INFL reads outstanding (game ROM data, index-0
+//       download mirror; G_INFL > 1 = ddr_rom ROW_INFL > 1, and needs SAME_CLK = 1: the clk_sys bridge below holds
+//       one returning beat, so beats on consecutive clk edges are only safe when every edge is a clk_sys edge). Bridged: the command is taken on the clk edge in the middle of a clk_sys cycle (BUSY to
 //       ddr_rom low for that one clk_sys cycle); read data is handed back held for exactly one clk_sys cycle.
 //    A  artwork (clk): bursts up to 127 beats. A read burst is accepted at once and issued as CHUNK-beat reads,
 //       at most RWIN beats in flight (RWIN_G while the game has used the port in the last G_HOLD clocks); a write
@@ -31,7 +32,8 @@ module ddr_arb #(parameter bit SAME_CLK = 1'b0, // 1: clk_sys is clk (see above)
                  parameter int RWIN   = 64,     // artwork read beats in flight at most (>= CHUNK)
                  parameter int RWIN_G = 32,     // ... while the game reads (>= CHUNK)
                  parameter int G_HOLD = 4096,   // clocks after a game read that count as "the game reads" (~104 us)
-                 parameter int SDEPTH = 8)      // screen_rotate write FIFO (power of 2)
+                 parameter int SDEPTH = 8,      // screen_rotate write FIFO (power of 2)
+                 parameter int G_INFL = 1)      // G reads in flight at most (> 1 only with SAME_CLK; see above)
 (
     input             clk,
     input             clk_sys,
@@ -138,8 +140,8 @@ wire  [7:0] aj_n = (aj_left > 8'(CHUNK)) ? 8'(CHUNK) : aj_left;
 assign a_busy = a_we ? !aw_beat : a_rd ? aj_v : 1'b1;
 
 // ------------------------------------------------------------------ read tags (in issue order)
-// in flight: one artwork burst's chunks (<= RWIN / CHUNK + 1) and one G read
-localparam int TB = $clog2(RWIN / CHUNK + 2);
+// in flight: one artwork burst's chunks (<= RWIN / CHUNK + 1) and up to G_INFL G reads
+localparam int TB = $clog2(RWIN / CHUNK + 1 + G_INFL);
 localparam int TN = 1 << TB;
 reg         t_g [TN];                                    // 1 = G, 0 = A
 reg   [7:0] t_n [TN];

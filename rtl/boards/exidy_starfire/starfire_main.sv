@@ -42,10 +42,10 @@ module starfire_main
 
     output logic  [8:0] pix_x,
     output logic  [8:0] pix_y,
-    output logic  [8:0] pix_rgb,        // {R3, G3, B3}
+    output logic        pix_on,         // the pixel is visible (else black); its colour = pal_rq with pal_ri = pix_pen
     output logic  [5:0] pix_pen,
-    input  logic  [5:0] pal_ri,
-    output logic  [8:0] pal_rq,
+    input  logic  [5:0] pal_ri,         // the one palette read (dispatcher: pix_pen, or the CRT Flip buffer's pen)
+    output logic  [8:0] pal_rq,         // {R3, G3, B3}, one clock after pal_ri
     output logic        vbl_raw,
 
     input  logic [15:0] hs_a,
@@ -53,8 +53,8 @@ module starfire_main
     output logic  [7:0] hs_dout,
     input  logic        hs_we,
 
-    output ram_pool_pkg::pram_i_t [5:0] pr_i,
-    input  ram_pool_pkg::pram_o_t [5:0] pr_o
+    output ram_pool_pkg::pram_i_t [7:0] pr_i,
+    input  ram_pool_pkg::pram_o_t [7:0] pr_o
 );
 
 localparam [8:0] H_TOTAL = 9'd320;
@@ -168,6 +168,18 @@ generate
 endgenerate
 assign pr_i[4] = '0;
 assign pr_i[5] = '0;
+assign pr_i[6].a_addr = {10'd0, pal_ri};
+assign pr_i[6].a_d    = 8'd0;
+assign pr_i[6].a_we   = 1'b0;
+assign pr_i[6].b_addr = {10'd0, pal_i};
+assign pr_i[6].b_d    = pal_wd[7:0];
+assign pr_i[6].b_we   = pal_we;
+assign pr_i[7].a_addr = {10'd0, pal_ri};
+assign pr_i[7].a_d    = 8'd0;
+assign pr_i[7].a_we   = 1'b0;
+assign pr_i[7].b_addr = {10'd0, pal_i};
+assign pr_i[7].b_d    = {7'd0, pal_wd[8]};
+assign pr_i[7].b_we   = pal_we;
 assign {ve_q, vo_q, ce_q, co_q} = {pr_o[0].a_q, pr_o[1].a_q, pr_o[2].a_q, pr_o[3].a_q};
 assign {ve_s, vo_s, ce_s, co_s} = {pr_o[0].b_q, pr_o[1].b_q, pr_o[2].b_q, pr_o[3].b_q};
 
@@ -214,8 +226,9 @@ wire  [7:0] rd_rot = rd_r2[15:8];
 wire [4:0] cl_w = cdrm ? color : z_do[4:0];
 wire [4:0] cr_w = {cdrm ? color[4] : z_do[4], z_a[8], z_do[7:5]};
 wire [5:0] pal_i = {z_a[9], a_y[4:0]};
-logic [8:0] pal [64];
-initial for (int i = 0; i < 64; i++) pal[i] = 9'd0;
+// palette 64 x 9 = pool blocks 6 (bits 7-0) + 7 (bit 8): port A = read (pal_ri), port B = the two write paths below
+wire       pal_we = !reset && ((st == 2'd0 && wr_go && !r_scratch && r_color && a_low && trans) || st == 2'd2);
+wire [8:0] pal_wd = (st == 2'd2) ? {ce_q[1:0], co_q[3:0], ce_q[4:2]} : {cl_w[1:0], cr_w[3:0], cl_w[4:2]};
 
 wire [3:0] colh  = a_col[4:1];
 wire [3:0] colh2 = a_col2[4:1];
@@ -254,7 +267,6 @@ always_ff @(posedge clk) begin
                         ce_d <= {3'b000, cl_w}; ce_w <= 1'b1;
                         co_d <= {3'b000, cr_w}; co_w <= 1'b1;
                         color <= cl_w;
-                        if (trans) pal[pal_i] <= {cl_w[1:0], cr_w[3:0], cl_w[4:2]};
                     end
                     else begin
                         if (a_col[0]) begin co_d <= {3'b000, cl_w}; co_w <= 1'b1; end
@@ -277,8 +289,7 @@ always_ff @(posedge clk) begin
                 st <= 2'd3;
             end
 
-            2'd2: begin
-                pal[pal_i] <= {ce_q[1:0], co_q[3:0], ce_q[4:2]};
+            2'd2: begin                                     // palette write: pal_we / pal_wd
                 st <= 2'd3;
             end
 
@@ -339,11 +350,11 @@ always_ff @(posedge clk) begin
     if (ce_pix) begin
         pix_x   <= hcnt;
         pix_y   <= vcnt;
-        pix_rgb <= vis ? pal[{sr[7], cur_c}] : 9'd0;
+        pix_on  <= vis;
         pix_pen <= vis ? {sr[7], cur_c} : 6'd0;
     end
 end
 
-assign pal_rq = pal[pal_ri];
+assign pal_rq = {pr_o[7].a_q[0], pr_o[6].a_q};
 
 endmodule

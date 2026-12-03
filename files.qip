@@ -21,6 +21,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_starfire/starfir
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_starfire/starfire_snd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_victory/victory_main.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_carpolo/carpolo_main.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/berzerk/berzerk_main.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/berzerk/berzerk_snd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_sound/exidy_sndbd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_sound/exidy_snd_mixer.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/boards/exidy_gen1_sound/exidy_gen1snd.sv
@@ -34,6 +36,7 @@ set_global_assignment -name SEARCH_PATH rtl/rodimus/tms5220
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/dsnd_engine/dsnd_engine.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ptm6840/ptm6840.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/mc3417/mc3417.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/s14001a/s14001a.sv
 
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t65sv/t65sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_all.sv

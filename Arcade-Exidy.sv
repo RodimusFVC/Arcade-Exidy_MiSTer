@@ -46,7 +46,8 @@ wire        ddr_ioctl_wait;
 wire [26:0] ioctl_addr27;
 wire [24:0] ioctl_addr = ioctl_addr27[24:0];
 wire  [7:0] ioctl_dout;
-wire [15:0] joystick_0, joystick_1, joystick_2, joystick_3;
+wire [31:0] joystick_0, joystick_1;   // bits 15-16 = J1 Service / Tilt (unmapped by default, the user maps them)
+wire [15:0] joystick_2, joystick_3;
 wire [15:0] joystick_r_analog_0, joystick_r_analog_1;
 wire  [8:0] spinner_0, spinner_1, spinner_2, spinner_3;
 wire  [7:0] paddle_0, paddle_1;
@@ -90,6 +91,7 @@ reg [7:0] col_init[3] = '{8'd0, 8'd0, 8'd0};
 reg [7:0] game_flags2 = 8'h0B;
 wire      game_cp     = (game_var == 8'd11);
 wire      game_sf     = (game_var == 8'd8);
+wire      game_bz     = (game_var == 8'd12) || (game_var == 8'd13);   // Stern Berzerk / Frenzy / Moon War
 reg [5:0] in_map[64];
 reg [7:0] port_idle[8] = '{8'hFF,8'hFF,8'hFF,8'hFF,8'hFF,8'h00,8'hFF,8'hFF};
 reg [7:0] port_dip[8]  = '{8'h80,8'h80,8'h80,8'h80,8'h80,8'h80,8'h80,8'h80};
@@ -100,6 +102,9 @@ wire [5:0] perm_idx  = perm_idx8[5:0];
 wire [2:0] idle_idx  = ioctl_addr[2:0] - 3'd4;
 wire [2:0] dip_idx   = ioctl_addr[2:0] - 3'd4;
 reg  [2:0] dip_bit[64];
+// DIP bytes 3+ arrive XORed with their default (Main_MiSTer builds only <switches> default bytes 0-2): undo here
+reg  [7:0] dip_xor[8] = '{8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00};
+wire [2:0] xor_idx   = ioctl_addr[2:0] - 3'd7;   // bytes 151-158 -> 0-7 (151 = 8*18 + 7)
 initial for (int i = 0; i < 64; i++) dip_bit[i] = i % 8;
 
 reg ds_on = 1'b0;
@@ -119,6 +124,8 @@ always @(posedge CLK_SYS) begin
         if (ioctl_addr >= 25'd4  && ioctl_addr < 25'd12) port_idle[idle_idx] <= ioctl_dout;
         if (ioctl_addr >= 25'd12 && ioctl_addr < 25'd20) port_dip[dip_idx]   <= ioctl_dout;
         if (ioctl_addr >= 25'd20 && ioctl_addr < 25'd84) in_map[map_idx] <= ioctl_dout[5:0];
+        if (ioctl_addr == 25'd0) for (int i = 0; i < 8; i++) dip_xor[i] <= 8'h00;   // MRAs without bytes 151-158
+        if (ioctl_addr >= 25'd151 && ioctl_addr < 25'd159) dip_xor[xor_idx] <= ioctl_dout;
     end
 end
 
@@ -147,6 +154,8 @@ localparam CONF_STR = {
 	"P1O[57],Colour Overlay,On,Off;",
 	"-;",
 	"H4P5,Game Options;",
+	"H6P5-,Monitor;",
+	"H6P5O[90],Monitor Type,Wells-Gardner,Electrohome;",
 	"H1P5-,Paddle;",
 	"H1P5O[60:58],Paddle Sensitivity,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x;",
 	"H1P5O[61],Paddle Direction,Normal,Reversed;",
@@ -182,7 +191,7 @@ localparam CONF_STR = {
 	"DIP;",
 	"-;",
 	"R0,Reset;",
-	"J1,Button 1,Button 2,Button 3,Button 4,Coin,Start 1P,Start 2P,Pause,Button 5,Button 6,Rack Test;",
+	"J1,Button 1,Button 2,Button 3,Button 4,Coin,Start 1P,Start 2P,Pause,Button 5,Button 6,Rack Test,Service,Tilt;",
 	"jn,A,B,X,Y,Select,Start,R,L;",
 	"V,v",`BUILD_DATE
 };
@@ -200,7 +209,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 
 	.buttons(buttons),
 	.status(status),
-	.status_menumask({~art_avail, ~(game_flags[6] | game_sf | art_avail), ~game_sf, ~ds_on, ~game_flags[6], direct_video}),
+	.status_menumask({~game_bz, ~art_avail, ~(game_flags[6] | game_sf | game_bz | art_avail), ~game_sf, ~ds_on, ~game_flags[6], direct_video}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_upload(ioctl_upload),
@@ -295,11 +304,16 @@ ctl_stick_dirs #(.MODE(0), .THRESH(7'd48)) u_rs0(.stick(joystick_r_analog_0), .d
 ctl_stick_dirs #(.MODE(0), .THRESH(7'd48)) u_rs1(.stick(joystick_r_analog_1), .dir(rstick1));
 
 wire [35:0] ids;
-ctl_ids u_ids(.joy0(joystick_0), .joy1(joystick_1), .kb(kb), .dir1(dir1), .dir2(dir2), .coin1(coin1), .coin2(coin2),
+ctl_ids u_ids(.joy0(joystick_0[15:0]), .joy1(joystick_1[15:0]), .kb(kb), .dir1(dir1), .dir2(dir2), .coin1(coin1), .coin2(coin2),
 	.coin3(joystick_2[8]), .ctl(ids));
+// ids 53 / 54: Service / Tilt key or the pad's J1 Service / Tilt button (gen_mra names them per game, no default)
+wire svc_btn  = joystick_0[15] | joystick_1[15];
+wire tilt_btn = joystick_0[16] | joystick_1[16];
 wire [63:0] ctl =
 {
-	11'd0,
+	9'd0,
+	ids[21] | tilt_btn,
+	ids[22] | svc_btn,
 	joystick_3[8],
 	joystick_3[6:4],
 	joystick_2[6:4],
@@ -332,7 +346,7 @@ generate
 	for (pm_p = 0; pm_p < 8; pm_p = pm_p + 1) begin : g_pm
 		assign pm_idle[pm_p*8 +: 8] = port_idle[pm_p];
 		assign pm_sel[pm_p*8 +: 8]  = port_dip[pm_p];
-		assign pm_dips[pm_p*8 +: 8] = dip_sw[pm_p];
+		assign pm_dips[pm_p*8 +: 8] = dip_sw[pm_p] ^ dip_xor[pm_p];
 		assign in_port[pm_p]        = pm_ports[pm_p*8 +: 8];
 		for (pm_b = 0; pm_b < 8; pm_b = pm_b + 1) begin : g_b
 			assign pm_map[(pm_p*8 + pm_b)*8 +: 8]  = {2'b00, in_map[pm_p*8 + pm_b]};
@@ -575,6 +589,7 @@ exidy_dispatcher board
 	.coin(in_port[5]),
 	.in3(in_port[4]),
 	.in4(in_port[6]),
+	.in5(in_port[7]),
 	.dial(dial_pos),
 	.dial2(dial_p2),
 	.dial3(dial_p3),
@@ -592,6 +607,7 @@ exidy_dispatcher board
 
 	.crt_flip(status[22]),
 	.overlay_en(~status[57]),
+	.mon_el(status[90]),
 	.h_adj(status[40:37]),
 	.v_adj(status[44:41]),
 

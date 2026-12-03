@@ -42,10 +42,10 @@ module victory_main
 
     output logic  [8:0] pix_x,
     output logic  [8:0] pix_y,
-    output logic  [8:0] pix_rgb,        // {R3, G3, B3}
+    output logic        pix_on,         // the pixel is visible (else black); its colour = pal_rq with pal_ri = pix_pen
     output logic  [5:0] pix_pen,
-    input  logic  [5:0] pal_ri,
-    output logic  [8:0] pal_rq,
+    input  logic  [5:0] pal_ri,         // the one palette read (dispatcher: pix_pen, or the CRT Flip buffer's pen)
+    output logic  [8:0] pal_rq,         // {R3, G3, B3}, one clock after pal_ri
     output logic        vbl_raw,
 
     input  logic        nv_wr,
@@ -55,8 +55,8 @@ module victory_main
     input  logic        nv_saved,
     output logic        nv_dirty,
 
-    output ram_pool_pkg::pram_i_t [5:0] pr_i,
-    input  ram_pool_pkg::pram_o_t [5:0] pr_o
+    output ram_pool_pkg::pram_i_t [7:0] pr_i,
+    input  ram_pool_pkg::pram_o_t [7:0] pr_o
 );
 
 logic [14:0] acc = 15'd0;
@@ -144,12 +144,23 @@ always_ff @(posedge clk) begin
     else if (wr_go && z_a[15:11] == 5'b11110 && z_do != ram_q)      nv_dirty <= 1'b1;
 end
 
-logic [8:0] pal [0:63];
-always_ff @(posedge clk) if (wr_go && r_pal) pal[z_a[5:0]] <= {z_a[7], z_do};
+// palette 64 x 9 = pool blocks 6 (bits 7-0) + 7 (bit 8): port A = read (pal_ri), port B = CPU write
+assign pr_i[6].a_addr = {10'd0, pal_ri};
+assign pr_i[6].a_d    = 8'd0;
+assign pr_i[6].a_we   = 1'b0;
+assign pr_i[6].b_addr = {10'd0, z_a[5:0]};
+assign pr_i[6].b_d    = z_do;
+assign pr_i[6].b_we   = wr_go & r_pal;
+assign pr_i[7].a_addr = {10'd0, pal_ri};
+assign pr_i[7].a_d    = 8'd0;
+assign pr_i[7].a_we   = 1'b0;
+assign pr_i[7].b_addr = {10'd0, z_a[5:0]};
+assign pr_i[7].b_d    = {7'd0, z_a[7]};
+assign pr_i[7].b_we   = wr_go & r_pal;
 function automatic [8:0] pen_rgb(input [8:0] p);
     pen_rgb = {p[8:6], p[2:0], p[5:3]};
 endfunction
-assign pal_rq = pen_rgb(pal[pal_ri]);
+assign pal_rq = pen_rgb({pr_o[7].a_q[0], pr_o[6].a_q});
 
 logic [7:0]  scrollx = 8'd0, scrolly = 8'd0, vctrl = 8'd0;
 logic        vblank_irq = 1'b0, fgcoll = 1'b0, bgcoll = 1'b0;
@@ -531,7 +542,7 @@ always_ff @(posedge clk) begin
         pix_x   <= hcnt;
         pix_y   <= vcnt;
         pix_pen <= vis ? {fpix, bpix} : 6'd0;
-        pix_rgb <= vis ? pen_rgb(pal[{fpix, bpix}]) : 9'd0;
+        pix_on  <= vis;
     end
 end
 

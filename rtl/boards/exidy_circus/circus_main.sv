@@ -74,30 +74,26 @@ wire sel_pad  = (cpu_a[15:12] == 4'hD);
 
 wire wr = cpu_ce & ~cpu_rw;
 
-// work RAM powers up with a pattern: Trapeze locks up when 0E / 0F are both 0
+// work RAM 512 B = pool block 4 (A = CPU, B = hiscore). It powers up with a pattern (Trapeze locks up when 0E / 0F
+// are both 0): the fill loops while reset is held (the whole ROM download, after the game-ID byte routes block 4 here)
 logic [8:0] init_a = 9'd0;
-logic       init_run = 1'b1;
-always_ff @(posedge clk) begin
-    if (init_run) begin
-        init_a <= init_a + 9'd1;
-        if (init_a == 9'h1FF) init_run <= 1'b0;
-    end
-end
+wire        init_run = reset;
+always_ff @(posedge clk) init_a <= init_run ? init_a + 9'd1 : 9'd0;
 
 logic [7:0] ram_q, vram_q_cpu, vram_q, chr_q, lp_q;
-dpram_dc #(.widthad_a(9)) work_ram  // POOL-EXCEPTION: power-on fill runs before the variant byte is known (a pool block would fill every board's RAM)
-(
-    .clock_a(clk), .address_a(init_run ? init_a : cpu_a[8:0]), .data_a(init_run ? {init_a[0], init_a[0], init_a[0], init_a[0], 4'h0} : cpu_do),
-    .wren_a(init_run | (wr & sel_ram)), .q_a(ram_q),
-    .clock_b(clk), .address_b(hs_a[8:0]), .data_b(hs_din), .wren_b(hs_we), .q_b(hs_dout)
-);
+assign pr_i[4].a_addr = {7'd0, init_run ? init_a : cpu_a[8:0]};
+assign pr_i[4].a_d    = init_run ? {init_a[0], init_a[0], init_a[0], init_a[0], 4'h0} : cpu_do;
+assign pr_i[4].a_we   = init_run | (wr & sel_ram);
+assign pr_i[4].b_addr = {7'd0, hs_a[8:0]};
+assign pr_i[4].b_d    = hs_din;
+assign pr_i[4].b_we   = hs_we;
+assign {ram_q, hs_dout} = {pr_o[4].a_q, pr_o[4].b_q};
 
 logic [9:0] vram_va;
 assign pr_i[0] = '0;
 assign pr_i[1] = '0;
 assign pr_i[2] = '0;
 assign pr_i[3] = '0;
-assign pr_i[4] = '0;
 assign pr_i[5].a_addr = {6'd0, cpu_a[9:0]};
 assign pr_i[5].a_d    = cpu_do;
 assign pr_i[5].a_we   = wr & sel_vram;
@@ -128,7 +124,9 @@ assign out_wr = wr & sel_out;
 assign vram_va = {vcnt[7:3], hcnt[7:3]};
 assign chr_a   = {vram_q, vcnt[2:0]};
 assign lp_a    = {vcnt[7:3], hcnt[7:3]};
-assign spr_a   = cfg[5] ? {6'd0, sh[3], sv[3:0]} : {2'b00, out_latch[3:0], sh[3], sv[3:0]};
+// Robot Bowl (cfg[5], 32-byte object PROM): the 8x8 ball is in the half loaded at count 0xFF (x = 0xF8 - P); in the
+// 0xF7 half it lands 8 px left of the lane
+assign spr_a   = cfg[5] ? {6'd0, ~sh[3], sv[3:0]} : {2'b00, out_latch[3:0], sh[3], sv[3:0]};
 
 logic [7:0] csr = 8'd0, ssr = 8'd0;
 logic [3:0] lbits;

@@ -1,0 +1,86 @@
+<misterromdescription>
+    <name>Frenzy</name>
+    <region>World</region>
+    <homebrew>no</homebrew>
+    <bootleg>no</bootleg>
+    <version></version>
+    <alternative></alternative>
+    <platform></platform>
+    <series>Frenzy</series>
+    <year>1982</year>
+    <manufacturer>Stern Electronics</manufacturer>
+    <category>Shooter</category>
+
+    <setname>frenzy</setname>
+    <parent>frenzy</parent>
+    <mameversion>0289</mameversion>
+    <rbf>Exidy</rbf>
+    <about></about>
+
+    <resolution>15kHz</resolution>
+    <rotation>horizontal</rotation>
+    <flip>yes</flip>
+
+    <players>2 (alternating)</players>
+    <joystick>8-way</joystick>
+    <special_controls></special_controls>
+    <num_buttons>1</num_buttons>
+    <buttons names="Fire,-,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-,Free Game,Bookkeeping" default="A,Select,Start,R,L"/>
+
+    <switches default="00,03,FF">
+        <dip name="Hardware Tests" bits="0,1" ids="Off,Color test,Unknown,Signature Analysis"/>
+        <dip name="Input Test Mode" bits="2" ids="Off,On"/>
+        <dip name="Crosshair Pattern" bits="3" ids="Off,On"/>
+        <dip name="Bonus Life" bits="8,11" ids="1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,None" values="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0"/>
+        <dip name="Language" bits="12,13" ids="English,German,French,Spanish"/>
+        <dip name="Cabinet" bits="16" ids="Upright,Cocktail" values="1,0"/>
+        <dip name="Coin Multiplier" bits="24,31" ids="Free Play,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,255" values="1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,254"/>
+        <dip name="Coins/Credit A" bits="32,39" ids="0 (invalid),1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,255" values="1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,254"/>
+        <dip name="Coins/Credit B" bits="40,47" ids="0 (invalid),1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,255" values="1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,254"/>
+    </switches>
+
+    <!-- Index 0: ROM -->
+    <rom index="0" md5="none" zip="frenzy.zip">
+        <part crc="abdd25b8" name="frenzy_ra1_rom1.1d"/>
+        <part crc="536e4ae8" name="frenzy_ra1_rom2.3d"/>
+        <part crc="3eb9bc9b" name="frenzy_ra1_rom3.5d"/>
+        <part crc="e1d3133c" name="frenzy_ra1_rom4.6d"/>
+        <part crc="5581a7b1" name="frenzy_ra1_rom5.5c"/>
+        <part repeat="0x7000">00</part>
+        <part crc="2cfe825d" name="e169-1cvo.1c"/>
+        <part crc="d2b6324e" name="e169-2cvo.2c"/>
+        <part repeat="0x7800">00</part>
+        <part crc="4471ca5d" name="frenzy_decoder_6ea1.6e"/>
+    </rom>
+
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>
+            0C 04 00 01 F3 00 FF 03 FF 01 01 01 80 00 80 01
+            02 03 04 05 13 14 35 36 00 00 12 11 00 00 00 00
+            00 00 00 00 03 04 01 02 05 00 00 00 00 00 00 00
+            00 00 00 00 0B 0C 09 0A 0D 00 00 00 00 00 00 00
+            00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+            00 00 00 00 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
+            06 07 04 05 01 02 03 04 05 06 07 00 00 01 02 03
+            04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 00 00 00 00 00 01 01 01 00 00
+        </part>
+    </rom>
+
+    <!-- Index 3: Hiscore -->
+    <rom index="3" md5="none">
+        <part>
+            06 3A 65 16 00 FF 00 02 00 02 00 02 FF FF 04 00
+            00 00 40 6E 00 3C 00 00
+            00 00 40 5E 00 01 FF FF
+        </part>
+    </rom>
+    <!-- Index 4: NVRAM -->
+    <rom index="4"></rom>
+    <nvram index="4" size="61"></nvram>
+
+    <remark>Frenzy (Revision RA1) (Stern Electronics)</remark>
+    <mratimestamp>20261016000000</mratimestamp>
+</misterromdescription>

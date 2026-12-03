@@ -25,7 +25,7 @@
     <joystick>8-way</joystick>
     <special_controls></special_controls>
     <num_buttons>3</num_buttons>
-    <buttons names="Fire,Throttle Up,Throttle Down,-,Coin,Start 1P,Start 2P,Pause,-,-,-" default="A,B,X,Select,Start,R,L"/>
+    <buttons names="Fire,Throttle Up,Throttle Down,-,Coin,Start 1P,Start 2P,Pause,-,-,-,-,Tilt" default="A,B,X,Select,Start,R,L"/>
 
     <switches default="00">
         <dip name="Time" bits="0,1" ids="90 Sec,80 Sec,70 Sec,60 Sec"/>
@@ -58,7 +58,7 @@
     <rom index="1">
         <part>
             08 04 00 00 F8 00 FF FF FF FF FF FF 80 00 80 80
-            80 80 80 80 11 13 05 00 00 15 00 00 00 00 00 00
+            80 80 80 80 11 13 05 00 00 36 00 00 00 00 00 00
             00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
             00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
             00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate MRAs for the Exidy core straight from the MAME drivers exidy.cpp, circus.cpp, carpolo.cpp, starfire.cpp and
-victory.cpp (Useful Information/mame/). Engine: tools/mra_lib.py of the Rodimus master (fleet MRA generator).
+"""Generate MRAs for the Exidy core straight from the MAME drivers exidy.cpp, circus.cpp, carpolo.cpp, starfire.cpp,
+victory.cpp and stern/berzerk.cpp (Useful Information/mame/). Engine: tools/mra_lib.py of the Rodimus master (fleet MRA generator).
 
 Region placement matches rtl/exidy_dispatcher.sv; images are copied as dumped.
 DIP switches and the input map come from the set's MAME INPUT_PORTS.
@@ -16,7 +16,8 @@ gets the same tree under <releases>/_artwork/ with the MAME artwork block (MRA i
 
 Game-ID block (MRA index 1, layout v2, 151 bytes): 0 variant, 1 flags, 2 cfg2, 3 cfg, 4-11 port idle bytes, 12-19 DIP
 selectors, 20-83 input map (control id per port bit), 84-147 DIP bit permutation (port bit -> DIP byte bit),
-148-150 colour latches (R, G, B).
+148-150 colour latches (R, G, B), [151-158 DIP byte XOR masks: only in MRAs with more than 3 DIP ports, see
+DIP_XOR_FROM].
 """
 import re
 import sys
@@ -37,7 +38,7 @@ ART_NATIVE_MACHINE = {**{m: (256, 256) for m in ("venture", "mtrap", "pepper2", 
                                                  "rallys", "phantoma", "victory")},   # exidy_dispatcher blanking = MAME visarea
                       **{m: (248, 256) for m in ("circus", "ripcord", "robotbwl", "crash")},   # H 8-255
                       **{m: (256, 224) for m in ("starfire", "fireone")},                     # lines 32-255
-                      "carpolo": (240, 256)}
+                      "carpolo": (240, 256), "berzerk": (256, 224), "frenzy": (256, 224)}
 
 # hiscore.v header after START_WAIT: CHECK_WAIT 00FF, CHECK_HOLD 2, WRITE_HOLD 2, WRITE_REPEATCOUNT 2,
 # WRITE_REPEATWAIT FFFF (2.9 ms), PAUSEPAD 4 (Star Fire hands its scratch RAM port over 2 clocks into the pause), CHANGEMASK 0.
@@ -47,7 +48,11 @@ ART_NATIVE_MACHINE = {**{m: (256, 256) for m in ("venture", "mtrap", "pepper2", 
 # 45 s), + 2 frames. Later writes that fill a cleared table (gen-2 sets, 13-38 s) are gated by the end byte instead.
 # fax / fax2 have none: the game clears the whole 02B4-0411 range itself ~55 s into attract mode.
 # victory / victorba keep their scores in CMOS RAM (NVRAM_BY_MACHINE).
-FRAME_HZ_BY_MACHINE = {"starfire": 5_000_000 / (320 * 262), "fireone": 5_000_000 / (320 * 262)}
+# Berzerk / Frenzy (MAME 0.289 write taps, 2026-12-02): RAM test f170-175 / f183-184, last boot write f262 / f274; the
+# attract init clears the table at f573 / f557 and then sets the end byte (4301 = 42 / 405E = FF), which gates the restore.
+BZ_INIT, FZ_INIT = 262, 274
+FRAME_HZ_BY_MACHINE = {"starfire": 5_000_000 / (320 * 262), "fireone": 5_000_000 / (320 * 262),
+                       "berzerk": 5_000_000 / (320 * 262), "frenzy": 5_000_000 / (320 * 262)}
 
 # Fax: program 8000-FFFF at 0x00000, question ROM banks (maincpu 0x10000-0x3FFFF) at 0x20000 (rtl/exidy_dispatcher.sv)
 # Side Trak: character ROM (maincpu 0x4800) at 0x15000, preloaded into the character RAM
@@ -64,9 +69,54 @@ CFG_BY_MACHINE = {"venture": 0x0B, "mtrap": 0x17, "pepper2": 0x2B, "teetert": 0x
                   "targ": 0x08, "sidetrac": 0x08, "spectar": 0x08, "rallys": 0x08, "phantoma": 0x08,
                   # Circus family (circus_main.sv cfg): [0] line PROMs, [1] C000.7 vblank active high, [2] vblank IRQ,
                   # [3] collision IRQ, [4] object data inverted, [5] 32-byte object PROM, [6] Rip Cord border
-                  "circus": 0x09, "robotbwl": 0x33, "crash": 0x0E, "ripcord": 0x49,
-                  "starfire": 0x00, "fireone": 0x00, "victory": 0x00, "carpolo": 0x00}
+                  # robotbwl [1] = 0: board C000.7 = 5TL256 (0 in vblank, CIRCUS.pdf p19); MAME's IP_ACTIVE_HIGH makes the
+                  # game write the object counters mid-frame (ball drifts; MAME draws objects at end of frame)
+                  "circus": 0x09, "robotbwl": 0x31, "crash": 0x0E, "ripcord": 0x49,
+                  "starfire": 0x00, "fireone": 0x00, "victory": 0x00, "carpolo": 0x00,
+                  # Stern (rtl/boards/berzerk/berzerk_main.sv): [0] Frenzy memory map
+                  "berzerk": 0x00, "frenzy": 0x01}
 CFG_BY_STATE = {"trapeze_state": 0x08}   # Trapeze: no line PROMs (MAME draws none)
+
+# ROBOTBWL-STANDIN-2026-11-16 (user-approved exception, remove when 5000.4d / 5001.5d are dumped publicly): the two
+# line PROMs are in no released robotbwl.zip, so the MRA carries a stand-in table instead of the files. Built from
+# MAME's hand-drawn lines (circus_v.cpp robotbwl draw_box / draw_scoreboard / draw_bowling_alley) snapped to the
+# PROM grid of circus_main.sv: entry {vcnt[7:3], hcnt[7:3]}, active-low bits [3] vertical, [2] horizontal (cell row 0),
+# [1] horizontal dotted, [0] vertical dotted. Entry k is on screen at x 8k-8..8k-1 (a vertical line at its load = x 8k-1),
+# so a vertical line at MAME x is column round((x+1)/8), a horizontal line x1..x2 fills columns round((x1+1)/8)+1 ..
+# round((x2+1)/8), at row round(y/8) (y 8r). Checked in sim against MAME's lines. Not the real PROM data.
+# To remove: delete this block and the robotbwl branch in Exidy.pre_place, regenerate the MRAs.
+def _robotbwl_mame_lines():
+    lines = []
+    def box(x, y):
+        ex, ey = x + 24, y + 26
+        lines.extend([(x, y, ex, y, 0), (x, ey, ex, ey, 0), (x, y, x, ey, 0), (ex, y, ex, ey, 0)])
+        ey = y + 10
+        lines.extend([(x + 8, ey, ex, ey, 0), (x + 8, y, x + 8, ey, 0), (x + 16, y, x + 16, ey, 0)])
+    for offs in range(15, 64, 24):
+        for y in (31, 63, 95):
+            box(offs, y)
+            box(offs + 152, y)
+    box(39, 127)
+    lines.append((39, 137, 47, 137, 0))
+    box(39 + 152, 127)
+    lines.append((39 + 152, 137, 47 + 152, 137, 0))
+    lines.extend([(103, 17, 103, 205, 0), (111, 17, 111, 203, 1), (152, 17, 152, 205, 0), (144, 17, 144, 203, 1)])
+    return lines
+
+
+def robotbwl_line_table():
+    col = lambda x: int((x + 1) / 8 + 0.5)
+    row = lambda y: int(y / 8 + 0.5)
+    t = bytearray([0x0F]) * 0x400
+    for x1, y1, x2, y2, dotted in _robotbwl_mame_lines():
+        if x1 == x2:
+            for r in range(row(y1), row(y2)):
+                t[r * 32 + col(x1)] &= ~(0x01 if dotted else 0x08)
+        else:
+            for c in range(col(x1) + 1, col(x2) + 1):
+                t[row(y1) * 32 + c] &= ~(0x02 if dotted else 0x04)
+    return bytes(t)
+# ROBOTBWL-STANDIN-2026-11-16 end
 # machine -> index 1 byte 2 (exidy_main.sv cfg2): [0] ROM 0800-3FFF, [1] FFxx -> 3Fxx, [2] image A10/A9 grounded,
 # [3] Rallys object registers, [4] 5103 coin bits active low, [5] character ROM
 # Circus family: [2:0] circus_snd game, [5:4] colour overlay (exidy_dispatcher.sv: 1 circus.lay, 2 crash.lay, 3 crasha.lay)
@@ -92,7 +142,18 @@ BUTTON_NAMES = {"starfire": {2: "Throttle Up", 3: "Throttle Down"},
 # machine -> MRA header fields that differ from the 2-player joystick default. Car Polo: 4 at once, steered by each
 # player's spinner / D-pad left-right (Arcade-Exidy.sv dials), no start button (a coin joins); the Start slots stay
 # reserved as "-" so the pad mapping does not move
-MRA_META = {"carpolo": {"players": "4 (simultaneous)", "joystick": "2-way", "special_controls": "spinner", "no_start": True}}
+MRA_META = {"carpolo": {"players": "4 (simultaneous)", "joystick": "2-way", "special_controls": "spinner", "no_start": True},
+            "moonwarp": {"special_controls": "spinner"}}
+# machine -> control-id overrides. Berzerk / Frenzy SW2: Free Game = Service (id 53), Bookkeeping = Tilt (id 54; the
+# fleet table puts both SERVICE1 and SERVICE2 on one id, and these boards have no tilt input)
+CTL_BY_MACHINE = {m: {("SERVICE2", 0): 54} for m in ("berzerk", "frenzy")}
+# ids 53 / 54 = Service / Tilt key or J1 pad slot 11 / 12 (Arcade-Exidy.sv): the slot is named per game, no pad default
+SVC_SLOT = {53: (11, "Service"), 54: (12, "Tilt")}
+SVC_NAME = {"Free Game (not logged in bookkeeping)": "Free Game"}
+# DIP bytes from this index on are stored XORed with their default (MRA values and index 1 bytes 151-158), so their
+# default is 0: Main_MiSTer only builds bytes 0-2 of the <switches> default reliably (Common-Pitfalls note "MRA switches
+# default keeps only 3 bytes"). Arcade-Exidy.sv XORs them back.
+DIP_XOR_FROM = 3
 # machine -> {MAME button number: pad button number} (pad Btn 1-4 = A, B, X, Y)
 BUTTON_REMAP = {"mtrap": {1: 3, 3: 4, 4: 1}}   # Blue A, Yellow B, Dog X, Red Y
 # battery-backed CMOS RAM saved through MiSTer NVRAM (ioctl index 4; such sets have no hiscore.dat entry)
@@ -104,6 +165,27 @@ def coin_port(ports):
     ports = dict(ports)
     ports["COIN"] = [dict(mask=m, kind="input", default=0, type=t, player=0, name=None, settings=[], fourway=False)
                      for m, t in ((0x01, "COIN1"), (0x02, "COIN2"))]
+    return ports
+
+
+def stern_ports(ports):
+    """Berzerk / Frenzy: SW2 (Free Game bit 0, Bookkeeping bit 7) moves into SYSTEM bits 2 / 3 (unused, read high);
+    Moon War: into P1 bits 0 / 1 (under the spinner bits the board supplies). berzerk_main.sv rebuilds SW2."""
+    ports = {k: [dict(f) for f in v] for k, v in ports.items()}
+    sw2 = ports.pop("SW2")
+    ports.pop("MONITOR_TYPE", None)                    # OSD option Monitor Type (Arcade-Exidy.sv status[90])
+    moon = any(f["type"] == "CUSTOM" for f in ports["P1"])
+    host, (m0, m7) = ("P1", (0x01, 0x02)) if moon else ("SYSTEM", (0x04, 0x08))
+    keep = []
+    for f in ports[host]:
+        f["mask"] &= ~(m0 | m7)
+        f["default"] &= f["mask"]
+        if f["mask"]:
+            keep.append(f)
+    for f in sw2:
+        if f["mask"] in (0x01, 0x80):
+            keep.append(dict(f, mask=m0 if f["mask"] == 0x01 else m7, default=0))
+    ports[host] = keep
     return ports
 
 
@@ -133,7 +215,7 @@ def osd_layout(fields):
 class Exidy(mra_lib.Core):
     RBF = "Exidy"
     MRA_TIMESTAMP = "20261016000000"
-    DRIVERS = ["exidy.cpp", "circus.cpp", "carpolo.cpp", "starfire.cpp", "victory.cpp"]
+    DRIVERS = ["exidy.cpp", "circus.cpp", "carpolo.cpp", "starfire.cpp", "victory.cpp", "berzerk.cpp"]
 
     # hiscore
     HISCORE_HEADER_TAIL = "00 FF 00 02 00 02 00 02 FF FF 04 00"
@@ -146,6 +228,8 @@ class Exidy(mra_lib.Core):
         "venture": 39, "venture4": 1, "venture5a": 39, "venture5b": 39,
         "hardhat": 152, "pepper2": 150, "pepper27": 150,
         "starfire": 5, "starfirea": 5, "starfir2": 5, "fireone": 2,
+        "berzerk": BZ_INIT, "berzerka": BZ_INIT, "berzerkb": BZ_INIT, "berzerkf": BZ_INIT, "berzerkg": BZ_INIT,
+        "berzerks": BZ_INIT, "frenzy": FZ_INIT,
     }
     CLK_HZ, FRAME_HZ = 22_578_000, 5_644_500 / (336 * 280)
 
@@ -182,6 +266,7 @@ class Exidy(mra_lib.Core):
         "gfx1":             (0x14000, 0x00800),
         "proms":            (0x14800, 0x00140),
         "targ":             (0x14A00, 0x00020),    # Targ audio tone PROM
+        "speech":           (0x0C000, 0x01000),    # Berzerk / Frenzy S14001A ROM (rom_snd block)
     }
     # Victory: ROM 0000-7FFF at 0x00000, 8000-BFFF at 0x10000 (rom_cvsd: no CVSD on Victory), sound C000-FFFF at 0x0C000 (snd_rom)
     REGION_OVERRIDE = {"fax": {"maincpu": "split"}, "sidetrac": {"maincpu": "split"},
@@ -214,6 +299,9 @@ class Exidy(mra_lib.Core):
         ("fireone", "empty_init"): 9,
         ("victory", "empty_init"): 10,
         ("carpolo", "empty_init"): 11,
+        ("berzerk", "empty_init"): 12,
+        ("frenzy", "empty_init"): 12,
+        ("frenzy", "init_moonwarp"): 13,
     }
 
     # port order on the board: index 1 idle bytes 4-11, DIP selectors 12-19, input map bytes 20-83, DIP bit
@@ -222,13 +310,19 @@ class Exidy(mra_lib.Core):
     # 32-bit int shifts (mra_loader.cpp: binary[i] << (i * 8)), so only bytes 0-2 (and a byte 3 < 0x80) survive.
     PORTS = [("IN0", "INPUTS", "SYSTEM", "BUTTONS"), ("DSW", "SW2", "IN1"), ("IN2", "P1"), ("INTSOURCE", "PEDALS"),
              ("IN3", "P2"), ("COIN",), ("IN4",), ("UNUSED",)]   # first name present wins
-    PORT_REWRITE = {m: coin_port for m in ("venture", "mtrap", "pepper2", "teetert", "fax",
-                                           "targ", "sidetrac", "spectar", "rallys", "phantoma")}
+    PORT_REWRITE = {**{m: coin_port for m in ("venture", "mtrap", "pepper2", "teetert", "fax",
+                                              "targ", "sidetrac", "spectar", "rallys", "phantoma")},
+                    "berzerk": stern_ports, "frenzy": stern_ports}
+    # Stern board port slots (rtl/exidy_dispatcher.sv berzerk_b: in0 SYSTEM, dsw F2, in2 P1, intsrc F3, in3 P2, coin F4,
+    # in4 F5, in5 F6)
+    PORTS_BY_MACHINE = {m: [("SYSTEM",), ("F2",), ("P1",), ("F3",), ("P2",), ("F4",), ("F5",), ("F6",)]
+                        for m in ("berzerk", "frenzy")}
 
     # control ids (Arcade-Exidy.sv)
     CTL = {**mra_lib.Core.CTL,
            ("BUTTON1", 3): 46, ("BUTTON2", 3): 47, ("BUTTON3", 3): 48, ("BUTTON1", 4): 49, ("BUTTON2", 4): 50,
-           ("BUTTON3", 4): 51, ("COIN4", 0): 52}
+           ("BUTTON3", 4): 51, ("COIN4", 0): 52,
+           ("TILT", 0): 54, ("SERVICE1", 0): 53, ("SERVICE2", 0): 53, ("SERVICE", 0): 53}
     TWIN_IDS = range(38, 46)    # ids 46-52 are players 3 / 4 buttons and Coin 4
 
     SERIES_BY_PARENT = {"venture": ("Venture", "Maze"), "mtrap": ("Mouse Trap", "Maze"),
@@ -238,7 +332,8 @@ class Exidy(mra_lib.Core):
                         "crash": ("Crash", "Driving"), "ripcord": ("Rip Cord", "Action"),
                         "starfire": ("Star Fire", "Shooter"), "fireone": ("Fire One", "Shooter"),
                         "victory": ("Victory", "Shooter"), "carpolo": ("Car Polo", "Sports"),
-                        "targ": ("Targ", "Maze"), "spectar": ("Spectar", "Maze"), "sidetrac": ("Side Trak", "Maze")}
+                        "targ": ("Targ", "Maze"), "spectar": ("Spectar", "Maze"), "sidetrac": ("Side Trak", "Maze"),
+                        "berzerk": ("Berzerk", "Shooter"), "frenzy": ("Frenzy", "Shooter"), "moonwarp": ("Moon War", "Shooter")}
 
     # ------------------------------------------------------------ overrides
 
@@ -262,6 +357,21 @@ class Exidy(mra_lib.Core):
         """REGION_MASK: a region placed through REGIONS keeps its offset modulo the mask (8000-FFFF program at 0)"""
         over = self.REGION_OVERRIDE.get(g["machine"], {})
         out = []
+        if g["name"] == "robotbwl":                      # ROBOTBWL-STANDIN-2026-11-16: line PROMs -> stand-in fills
+            proms = [s for s in segs if s["region"] == "proms"]
+            assert [s["name"] for s in proms] == ["5000.4d", "5001.5d"], proms
+            segs = [s for s in segs if s["region"] != "proms"]
+            t, i = robotbwl_line_table(), 0
+            while i < len(t):
+                j = i
+                while j < len(t) and t[j] == t[i]:
+                    j += 1
+                segs.append(dict(proms[0], name=None, crc=None, fill=t[i], src=0, dst=i, len=j - i))
+                i = j
+        sp = [s for s in segs if s["region"] == "speech"]
+        end = max((s["dst"] + s["len"] for s in sp), default=0x1000)
+        if end < 0x1000:                                 # berzerks: socket 2C empty -> MAME's region fill (00)
+            segs = segs + [dict(sp[-1], name=None, crc=None, fill=0x00, src=0, dst=end, len=0x1000 - end)]
         for s in segs:
             mask = REGION_MASK.get(s["region"])
             if mask is not None and s["region"] not in over:
@@ -284,8 +394,11 @@ class Exidy(mra_lib.Core):
         port_list = self.PORTS_BY_MACHINE.get(g["machine"], self.PORTS)
         tags = [next((n for n in names if n in ports), names[0]) for names in port_list]
         dip_ports = [p for p, t in enumerate(tags) if any(f["kind"] == "dip" for f in ports.get(t, []))]
-        if len(dip_ports) > 3:
-            raise SystemExit(f'{g["name"]}: {len(dip_ports)} DIP ports; Main_MiSTer only keeps 3 default bytes reliably')
+        if len(dip_ports) > 8:
+            raise SystemExit(f'{g["name"]}: {len(dip_ports)} DIP ports; the core takes 8 DIP bytes')
+        ctl = {**self.CTL, **CTL_BY_MACHINE.get(g["machine"], {})}
+        dip_xor = [0] * 8
+        self.svc = {}
         for p, names in enumerate(port_list):
             tag = next((n for n in names if n in ports), names[0])
             fields = ports.get(tag)
@@ -304,11 +417,14 @@ class Exidy(mra_lib.Core):
                     sets = [(v, n) for i, (v, n) in enumerate(f["settings"])            # PORT_CONDITION alternatives:
                             if all(v != w for w, _ in f["settings"][:i])]              # keep the first per value
                     vals = [pext(v, f["mask"]) for v, _ in sets]
+                    if dip_ports.index(p) >= DIP_XOR_FROM:         # stored XOR the default: default reads 0
+                        vals = [v ^ pext(f["default"], f["mask"]) for v in vals]
                     ids = ",".join(n.replace(",", ";") for _, n in sets)
                     d = dip_ports.index(p) * 8
                     bits = f"{d + lo}" if lo == hi else f"{d + lo},{d + hi}"
                     seq = vals == list(range(len(vals))) and len(vals) == 1 << (hi - lo + 1)
-                    dips.append((f["name"], bits, ids, None if seq else ",".join(str(v) for v in vals)))
+                    name = f["name"].replace('""', "")              # berzerk.cpp "Coin "#CHUTE (C string pasting)
+                    dips.append((name, bits, ids, None if seq else ",".join(str(v) for v in vals)))
                     if f["name"].startswith("Rack Test") and lo == hi:
                         imap[p * 8 + lo] = self.RACK_TOGGLE if f.get("toggle") else self.RACK_HOLD   # button flips the DIP
                 elif f["kind"] == "input":
@@ -330,19 +446,25 @@ class Exidy(mra_lib.Core):
                         t, pl = OTHER_MAP[f["name"]]
                         buttons[int(t[6:])] = f["name"]
                     key = (t, pl if t.startswith(("JOYSTICK", "BUTTON")) else 0)
-                    if key not in self.CTL:
+                    if key not in ctl:
                         raise SystemExit(f'{g["name"]}: unmapped input {t} player {pl} in {tag}')
                     if f["mask"] & (f["mask"] - 1):
                         raise SystemExit(f'{g["name"]}: multi-bit input {t} in {tag}')
-                    imap[p * 8 + f["mask"].bit_length() - 1] = self.CTL[key]
+                    imap[p * 8 + f["mask"].bit_length() - 1] = ctl[key]
+                    if ctl[key] in SVC_SLOT:
+                        slot, dflt = SVC_SLOT[ctl[key]]
+                        self.svc[slot] = SVC_NAME.get(f["name"], f["name"] or dflt)
                     impulse |= t.startswith("COIN") and f.get("impulse", False)
                     fourway |= f["fourway"]
                     if t.startswith("BUTTON") and pl == 1:
                         buttons[int(t[6:])] = f["name"] or ("Fire" if t == "BUTTON1" else f"Button {t[6:]}")
             idle.append(level & 0xFF)
             osd_idle[p] = sum(((level >> b) & 1) << pos[b] for b in range(8))
+            if p in dip_ports and dip_ports.index(p) >= DIP_XOR_FROM:
+                dip_xor[dip_ports.index(p)] = osd_idle[p]
+                osd_idle[p] = 0
         buttons.update(BUTTON_NAMES.get(g["machine"], {}))
-        self.dip_ports, self.perm, self.osd_idle = dip_ports, perm, osd_idle
+        self.dip_ports, self.perm, self.osd_idle, self.dip_xor = dip_ports, perm, osd_idle, dip_xor
         return idle, dips, imap, fourway, buttons, tb_rev, impulse
 
     def setup(self, g):
@@ -357,8 +479,10 @@ class Exidy(mra_lib.Core):
         n = len(self.PORTS)
         s["cfg"] = [cfg[0], flags, rom_dec, cfg[3]] + cfg[4:4 + 2 * n] + s["imap"] + [b for row in self.perm for b in row] + \
             list(COLORS_BY_INIT.get(g["init"], (0, 0, 0)))
+        if len(self.dip_ports) > DIP_XOR_FROM:
+            s["cfg"] += self.dip_xor
         s["flags"] = flags
-        s["switches"] = [self.osd_idle[p] for p in self.dip_ports]
+        s["switches"] = [self.osd_idle[p] for p in self.dip_ports][:DIP_XOR_FROM]
         return s
 
     def flags2(self, g):
@@ -394,20 +518,25 @@ class Exidy(mra_lib.Core):
                 raise SystemExit(f'{g["name"]}: artwork {art} native size {native} != board '
                                  f'raster {ART_NATIVE_MACHINE[g["machine"]]}')
         text = super().mra(g, games, with_art)
-        meta = MRA_META.get(g["machine"])
-        if not meta:
+        meta = MRA_META.get(g["machine"], {})
+        if not meta and not self.svc:
             return text
 
         def buttons(m):
             names = m.group(1).split(",")
+            if self.svc:                                # J1 slots 11-12: named, left unmapped (no default key)
+                names += ["-"] * (max(self.svc) + 1 - len(names))
+                for slot, n in self.svc.items():
+                    names[slot] = n
             if meta.get("no_start"):
                 names[5] = names[6] = "-"
             nm = ",".join(names)
-            return f'<buttons names="{nm}" default="{mra_tidy.button_defaults(nm)}"/>'
+            pad = mra_tidy.button_defaults(nm) if meta.get("no_start") else m.group(2)   # slots 11-12 never get a key
+            return f'<buttons names="{nm}" default="{pad}"/>'
         for tag, key in (("players", "players"), ("joystick", "joystick"), ("special_controls", "special_controls")):
             if key in meta:
                 text = re.sub(rf"<{tag}>[^<]*</{tag}>", f"<{tag}>{meta[key]}</{tag}>", text, count=1)
-        return re.sub(r'<buttons names="([^"]*)" default="[^"]*"/>', buttons, text, count=1)
+        return re.sub(r'<buttons names="([^"]*)" default="([^"]*)"/>', buttons, text, count=1)
 
 
 if __name__ == "__main__":

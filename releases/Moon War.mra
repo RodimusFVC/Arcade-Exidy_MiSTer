@@ -1,0 +1,89 @@
+<misterromdescription>
+    <name>Moon War</name>
+    <region>World</region>
+    <homebrew>no</homebrew>
+    <bootleg>no</bootleg>
+    <version></version>
+    <alternative></alternative>
+    <platform></platform>
+    <series>Moon War</series>
+    <year>1981</year>
+    <manufacturer>Stern Electronics</manufacturer>
+    <category>Shooter</category>
+
+    <setname>moonwarp</setname>
+    <parent>moonwarp</parent>
+    <mameversion>0289</mameversion>
+    <rbf>Exidy</rbf>
+    <about></about>
+
+    <resolution>15kHz</resolution>
+    <rotation>horizontal</rotation>
+    <flip>yes</flip>
+
+    <players>2 (alternating)</players>
+    <joystick>8-way</joystick>
+    <special_controls></special_controls>
+    <num_buttons>4</num_buttons>
+    <buttons names="Fire,Button 2,Button 3,Button 4,Coin,Start 1P,Start 2P,Pause,-,-,-,Free Game,Bookkeeping" default="A,B,X,Y,Select,Start,R,L"/>
+
+    <switches default="00,00,00">
+        <dip name="Hardware Tests" bits="0,1" ids="Off,Color test,Unknown,Signature Analysis"/>
+        <dip name="Unknown" bits="2" ids="Off,On" values="1,0"/>
+        <dip name="Bonus Life" bits="3,7" ids="10000,15000,20000,30000,40000,50000,15000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),30000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),30000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),40000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate),30000 (duplicate),15000 (duplicate),20000 (duplicate),15000 (duplicate)" values="0,1,2,4,8,16,3,5,6,7,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31"/>
+        <dip name="Input Test Mode" bits="8" ids="Off,On"/>
+        <dip name="Crosshair Pattern" bits="9" ids="Off,On"/>
+        <dip name="Unknown" bits="10" ids="Off,On" values="1,0"/>
+        <dip name="Spinner Orientation" bits="11" ids="Reverse,Standard" values="1,0"/>
+        <dip name="Unknown" bits="12" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="13" ids="Off,On" values="1,0"/>
+        <dip name="Language" bits="14,15" ids="English,German,French,Spanish"/>
+        <dip name="Coin 1" bits="16,19" ids="2C/1C,4C/3C,1C/1C,4C/5C,2C/3C,4C/7C,1C/2C,2C/5C,1C/3C,2C/7C,1C/4C,1C/5C,1C/6C,1C/7C,1C/10C,1 Coin/14 Credits" values="9,13,0,14,10,15,1,11,2,12,3,4,5,6,7,8"/>
+        <dip name="Unknown" bits="20" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="21" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="22" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="23" ids="Off,On" values="1,0"/>
+        <dip name="Coin 2" bits="24,27" ids="2C/1C,4C/3C,1C/1C,4C/5C,2C/3C,4C/7C,1C/2C,2C/5C,1C/3C,2C/7C,1C/4C,1C/5C,1C/6C,1C/7C,1C/10C,1 Coin/14 Credits" values="9,13,0,14,10,15,1,11,2,12,3,4,5,6,7,8"/>
+        <dip name="Unknown" bits="28" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="29" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="30" ids="Off,On" values="1,0"/>
+        <dip name="Cabinet" bits="31" ids="Upright,Cocktail"/>
+        <dip name="Coin 3" bits="32,35" ids="2C/1C,4C/3C,1C/1C,4C/5C,2C/3C,4C/7C,1C/2C,2C/5C,1C/3C,2C/7C,1C/4C,1C/5C,1C/6C,1C/7C,1C/10C,1 Coin/14 Credits" values="9,13,0,14,10,15,1,11,2,12,3,4,5,6,7,8"/>
+        <dip name="Unknown" bits="36" ids="Off,On" values="1,0"/>
+        <dip name="Unknown" bits="37" ids="Off,On" values="1,0"/>
+        <dip name="Difficulty" bits="38,39" ids="Very Easy,Easy,Normal,Hard"/>
+    </switches>
+
+    <!-- Index 0: ROM -->
+    <rom index="0" md5="none" zip="moonwarp.zip">
+        <part crc="75470634" name="1d.bin"/>
+        <part crc="a9d046dc" name="3d.bin"/>
+        <part crc="bf671737" name="5d.bin"/>
+        <part crc="cef2d697" name="6d.bin"/>
+        <part crc="a3d551ab" name="5c.bin"/>
+        <part repeat="0x7000">00</part>
+        <part crc="9e9a653f" name="moon_war_rv0_1c.1c"/>
+        <part crc="73fd988d" name="moon_war_rv0_2c.2c"/>
+        <part repeat="0x7800">00</part>
+        <part crc="56bffba3" name="prom.6e"/>
+    </rom>
+
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>
+            0D 04 00 01 FB 00 E0 00 E0 00 00 00 80 00 80 01
+            80 02 03 04 13 14 00 08 00 17 12 11 00 00 00 00
+            00 00 00 00 35 36 00 00 00 07 06 05 00 00 00 00
+            00 00 00 00 00 00 00 00 00 0F 0E 0D 00 00 00 00
+            00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+            00 00 00 00 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
+            04 05 06 07 00 00 00 00 00 00 00 00 00 00 00
+        </part>
+    </rom>
+
+    <remark>Moon War (Prototype On Frenzy Hardware) (Stern Electronics)</remark>
+    <mratimestamp>20261016000000</mratimestamp>
+</misterromdescription>
