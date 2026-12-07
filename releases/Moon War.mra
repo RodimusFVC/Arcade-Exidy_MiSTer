@@ -54,20 +54,6 @@
         <dip name="Difficulty" bits="38,39" ids="Very Easy,Easy,Normal,Hard"/>
     </switches>
 
-    <!-- Index 0: ROM -->
-    <rom index="0" md5="none" zip="moonwarp.zip">
-        <part crc="75470634" name="1d.bin"/>
-        <part crc="a9d046dc" name="3d.bin"/>
-        <part crc="bf671737" name="5d.bin"/>
-        <part crc="cef2d697" name="6d.bin"/>
-        <part crc="a3d551ab" name="5c.bin"/>
-        <part repeat="0x7000">00</part>
-        <part crc="9e9a653f" name="moon_war_rv0_1c.1c"/>
-        <part crc="73fd988d" name="moon_war_rv0_2c.2c"/>
-        <part repeat="0x7800">00</part>
-        <part crc="56bffba3" name="prom.6e"/>
-    </rom>
-
     <!-- Index 1: Config -->
     <rom index="1">
         <part>
@@ -82,6 +68,20 @@
             04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
             04 05 06 07 00 00 00 00 00 00 00 00 00 00 00
         </part>
+    </rom>
+
+    <!-- Index 0: ROM -->
+    <rom index="0" md5="none" zip="moonwarp.zip">
+        <part crc="75470634" name="1d.bin"/>
+        <part crc="a9d046dc" name="3d.bin"/>
+        <part crc="bf671737" name="5d.bin"/>
+        <part crc="cef2d697" name="6d.bin"/>
+        <part crc="a3d551ab" name="5c.bin"/>
+        <part repeat="0x7000">00</part>
+        <part crc="9e9a653f" name="moon_war_rv0_1c.1c"/>
+        <part crc="73fd988d" name="moon_war_rv0_2c.2c"/>
+        <part repeat="0x7800">00</part>
+        <part crc="56bffba3" name="prom.6e"/>
     </rom>
 
     <remark>Moon War (Prototype On Frenzy Hardware) (Stern Electronics)</remark>

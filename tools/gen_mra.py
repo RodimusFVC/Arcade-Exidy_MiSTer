@@ -308,6 +308,7 @@ class Exidy(mra_lib.Core):
     # permutation 84-147.
     # Only ports carrying DIPs go in <switches> (bytes 0.., in port order): Main_MiSTer builds the default with
     # 32-bit int shifts (mra_loader.cpp: binary[i] << (i * 8)), so only bytes 0-2 (and a byte 3 < 0x80) survive.
+    PORT_SLOTS = 8                                        # top level reads 8 input slots (idle / DIP selects / map)
     PORTS = [("IN0", "INPUTS", "SYSTEM", "BUTTONS"), ("DSW", "SW2", "IN1"), ("IN2", "P1"), ("INTSOURCE", "PEDALS"),
              ("IN3", "P2"), ("COIN",), ("IN4",), ("UNUSED",)]   # first name present wins
     PORT_REWRITE = {**{m: coin_port for m in ("venture", "mtrap", "pepper2", "teetert", "fax",

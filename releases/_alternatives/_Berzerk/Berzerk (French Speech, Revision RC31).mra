@@ -39,21 +39,6 @@
         <dip name="Coin 3" bits="40,43" ids="2C/1C,4C/3C,1C/1C,4C/5C,2C/3C,4C/7C,1C/2C,2C/5C,1C/3C,2C/7C,1C/4C,1C/5C,1C/6C,1C/7C,1C/10C,1 Coin/14 Credits" values="9,13,0,14,10,15,1,11,2,12,3,4,5,6,7,8"/>
     </switches>
 
-    <!-- Index 0: ROM -->
-    <rom index="0" md5="none" zip="berzerkf.zip|berzerk.zip">
-        <part crc="3ba6e56e" name="berzerk_rc31f_1c.rom0.1c"/>
-        <part repeat="0x800">00</part>
-        <part crc="a1de2a3e" name="berzerk_rc31f_1d.rom1.1d"/>
-        <part crc="bc31c478" name="berzerk_rc31f_3d.rom2.3d"/>
-        <part crc="316192b5" name="berzerk_rc31f_5d.rom3.5d"/>
-        <part crc="cd51238c" name="berzerk_rc31f_6d.rom4.6d"/>
-        <part crc="563b13b6" name="berzerk_rc31f_5c.rom5.5c"/>
-        <part repeat="0x800">FF</part>
-        <part repeat="0x8000">00</part>
-        <part crc="d7bfaca2" name="berzerk_rvof_1c.1c"/>
-        <part crc="7bdc3573" name="berzerk_rvof_2c.2c"/>
-    </rom>
-
     <!-- Index 1: Config -->
     <rom index="1">
         <part>
@@ -68,6 +53,21 @@
             04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
             04 05 06 07 00 00 00 00 00 00 F0 F0 F0 00 00
         </part>
+    </rom>
+
+    <!-- Index 0: ROM -->
+    <rom index="0" md5="none" zip="berzerkf.zip|berzerk.zip">
+        <part crc="3ba6e56e" name="berzerk_rc31f_1c.rom0.1c"/>
+        <part repeat="0x800">00</part>
+        <part crc="a1de2a3e" name="berzerk_rc31f_1d.rom1.1d"/>
+        <part crc="bc31c478" name="berzerk_rc31f_3d.rom2.3d"/>
+        <part crc="316192b5" name="berzerk_rc31f_5d.rom3.5d"/>
+        <part crc="cd51238c" name="berzerk_rc31f_6d.rom4.6d"/>
+        <part crc="563b13b6" name="berzerk_rc31f_5c.rom5.5c"/>
+        <part repeat="0x800">FF</part>
+        <part repeat="0x8000">00</part>
+        <part crc="d7bfaca2" name="berzerk_rvof_1c.1c"/>
+        <part crc="7bdc3573" name="berzerk_rvof_2c.2c"/>
     </rom>
 
     <!-- Index 3: Hiscore -->

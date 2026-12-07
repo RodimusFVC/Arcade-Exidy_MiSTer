@@ -36,20 +36,6 @@
         <dip name="Coinage" bits="0,1" ids="2C/1C,1C/1C,1C/2C,1C/3C"/>
     </switches>
 
-    <!-- Index 0: ROM -->
-    <rom index="0" md5="none" zip="phantom.zip|spectar.zip">
-        <part repeat="0x1000">00</part>
-        <part crc="c5af9d34" name="156_a2"/>
-        <part crc="30121e69" name="156_a3"/>
-        <part crc="02d7fb94" name="156_a4"/>
-        <part crc="0127bc8d" name="156_a5"/>
-        <part repeat="0x4800">00</part>
-        <part crc="a4e40b67" name="1a.bin"/>
-        <part repeat="0xC000">00</part>
-        <part crc="d18e5f14" name="156_d1"/>
-        <part crc="9fb1daee" name="156_pal"/>
-    </rom>
-
     <!-- Index 1: Config -->
     <rom index="1">
         <part>
@@ -64,6 +50,20 @@
             04 05 06 07 00 01 02 03 04 05 06 07 00 01 02 03
             04 05 06 07 DA EE 61
         </part>
+    </rom>
+
+    <!-- Index 0: ROM -->
+    <rom index="0" md5="none" zip="phantom.zip|spectar.zip">
+        <part repeat="0x1000">00</part>
+        <part crc="c5af9d34" name="156_a2"/>
+        <part crc="30121e69" name="156_a3"/>
+        <part crc="02d7fb94" name="156_a4"/>
+        <part crc="0127bc8d" name="156_a5"/>
+        <part repeat="0x4800">00</part>
+        <part crc="a4e40b67" name="1a.bin"/>
+        <part repeat="0xC000">00</part>
+        <part crc="d18e5f14" name="156_d1"/>
+        <part crc="9fb1daee" name="156_pal"/>
     </rom>
     <!-- Index 5: Sound program -->
     <rom index="5">
