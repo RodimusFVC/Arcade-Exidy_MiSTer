@@ -156,7 +156,7 @@ localparam CONF_STR = {
 	"H6P5-,Monitor;",
 	"H6P5O[90],Monitor Type,Wells-Gardner,Electrohome;",
 	"H1P5-,Paddle;",
-	"H1P5O[60:58],Paddle Sensitivity,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x;",
+	"H1P5O[79:76],Paddle Sensitivity,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x,2.5x,3.0x,3.5x,4.0x,5.0x,6.0x,7.0x,8.0x;",
 	"H1P5O[61],Paddle Direction,Normal,Reversed;",
 	"H1P5-,Paddle / spinner / mouse / stick;",
 	"H3P5-,Flight Stick;",
@@ -532,12 +532,12 @@ ctl_trackball #(.CW(8), .OUT_W(8), .DPAD_STEP(1)) u_dial4(.clk(CLK_SYS), .reset(
 
 wire [7:0] paddle_pos;
 wire       pad_rev  = game_flags[5] ^ status[61];
-wire [2:0] pad_sens = status[60:58];
+wire [2:0] pad_sens = status[78:76];            // Paddle Sensitivity, bit 79 = fast table (sens_fast)
 wire pad_tick;
 ctl_tick #(.MODE(0)) u_pt(.clk(CLK_SYS), .pause(pause_cpu), .vblank(vblank), .period(18'd0), .tick(pad_tick));
 ctl_paddle #(.PMIN(8'd64), .PMAX(8'd167), .PCEN(8'd115), .PAUSE_MODE(1)) u_paddle
 (
-	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .reverse(pad_rev),
+	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .sens_fast(status[79]), .reverse(pad_rev),
 	.paddle(paddle_0), .spinner(spinner_0), .mouse_ev(ms_ev), .mouse_dx(ms_dx), .stick_x(joystick_l_analog_0[7:0]),
 	.left(dir1_raw[1]), .right(dir1_raw[0]), .pos(paddle_pos)
 );
@@ -559,13 +559,13 @@ ctl_ad_stick #(.DZ(7'd16), .HOLD(1'b1)) u_sf_z(.clk(CLK_SYS), .reset(reset), .pa
 wire [7:0] fo_p1, fo_p2;
 ctl_paddle #(.PMIN(8'd0), .PMAX(8'd63), .PCEN(8'd32), .PAUSE_MODE(1)) fo_paddle1
 (
-	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .reverse(pad_rev),
+	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .sens_fast(status[79]), .reverse(pad_rev),
 	.paddle(paddle_0), .spinner(spinner_0), .mouse_ev(ms_ev), .mouse_dx(ms_dx), .stick_x(joystick_l_analog_0[7:0]),
 	.left(dir1_raw[1]), .right(dir1_raw[0]), .pos(fo_p1)
 );
 ctl_paddle #(.PMIN(8'd0), .PMAX(8'd63), .PCEN(8'd32), .PAUSE_MODE(1)) fo_paddle2
 (
-	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .reverse(pad_rev),
+	.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .tick(pad_tick), .sensitivity(pad_sens), .sens_fast(status[79]), .reverse(pad_rev),
 	.paddle(paddle_1), .spinner(spinner_1), .mouse_ev(1'b0), .mouse_dx(10'd0), .stick_x(joystick_l_analog_1[7:0]),
 	.left(dir2_raw[1]), .right(dir2_raw[0]), .pos(fo_p2)
 );
