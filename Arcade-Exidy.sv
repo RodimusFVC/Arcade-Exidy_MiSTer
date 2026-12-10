@@ -92,6 +92,7 @@ reg [7:0] game_flags2 = 8'h0B;
 wire      game_cp     = (game_var == 8'd11);
 wire      game_sf     = (game_var == 8'd8);
 wire      game_bz     = (game_var == 8'd12) || (game_var == 8'd13);   // Stern Berzerk / Frenzy / Moon War
+wire      game_dial   = (game_var == 8'd3) || game_bz || (game_var == 8'd10);   // dial: Teeter Torture, Moon War, Victory
 reg [5:0] in_map[64];
 reg [7:0] port_idle[8] = '{8'hFF,8'hFF,8'hFF,8'hFF,8'hFF,8'h00,8'hFF,8'hFF};
 reg [7:0] port_dip[8]  = '{8'h80,8'h80,8'h80,8'h80,8'h80,8'h80,8'h80,8'h80};
@@ -155,6 +156,8 @@ localparam CONF_STR = {
 	"H4P5,Game Options;",
 	"H6P5-,Monitor;",
 	"H6P5O[90],Monitor Type,Wells-Gardner,Electrohome;",
+	"H7P5-,Dial;",
+	"H7P5O[94:91],Dial Speed,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x,2.5x,3.0x,3.5x,4.0x,5.0x,6.0x,7.0x,8.0x;",
 	"H1P5-,Paddle;",
 	"H1P5O[79:76],Paddle Sensitivity,1.0x,0.75x,0.5x,0.25x,0.125x,1.25x,1.5x,2.0x,2.5x,3.0x,3.5x,4.0x,5.0x,6.0x,7.0x,8.0x;",
 	"H1P5O[61],Paddle Direction,Normal,Reversed;",
@@ -208,7 +211,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 
 	.buttons(buttons),
 	.status(status),
-	.status_menumask({~game_bz, ~art_avail, ~(game_flags[6] | game_sf | game_bz | art_avail), ~game_sf, ~ds_on, ~game_flags[6], direct_video}),
+	.status_menumask({~game_dial, ~game_bz, ~art_avail, ~(game_flags[6] | game_sf | game_bz | art_avail | game_dial), ~game_sf, ~ds_on, ~game_flags[6], direct_video}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_upload(ioctl_upload),
@@ -512,21 +515,21 @@ wire [7:0] dial_y1, dial_y2, dial_y3, dial_y4;
 wire [1:0] dial_dir1, dial_dir2, dial_dir3, dial_dir4;
 /* verilator lint_on UNUSED */
 ctl_trackball #(.CW(8), .OUT_W(8), .DPAD_STEP(1)) u_dial1(.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .rev(2'b01),
-	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .mouse_ev(ms_ev), .mouse_dx(ms_dx), .mouse_dy(10'd0), .spinner(spinner_0),
+	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .osd_sens(status[93:91]), .sens_fast(status[94]), .mouse_ev(ms_ev), .mouse_dx(ms_dx), .mouse_dy(10'd0), .spinner(spinner_0),
 	.quad_ce(2'b00), .quad_dir(2'b00), .tick(dial_tick1), .stick_en(1'b1), .stick(16'd0), .dpad({2'b00, dir1_raw[1:0]}),
 	.x(dial_pos), .y(dial_y1), .dir(dial_dir1));
 
 wire [7:0] dial_p2, dial_p3, dial_p4;
 ctl_trackball #(.CW(8), .OUT_W(8), .DPAD_STEP(1)) u_dial2(.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .rev(2'b01),
-	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_1),
+	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .osd_sens(status[93:91]), .sens_fast(status[94]), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_1),
 	.quad_ce(2'b00), .quad_dir(2'b00), .tick(dial_tick2), .stick_en(1'b1), .stick(16'd0), .dpad({2'b00, joystick_1[1:0]}),
 	.x(dial_p2), .y(dial_y2), .dir(dial_dir2));
 ctl_trackball #(.CW(8), .OUT_W(8), .DPAD_STEP(1)) u_dial3(.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .rev(2'b01),
-	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_2),
+	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .osd_sens(status[93:91]), .sens_fast(status[94]), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_2),
 	.quad_ce(2'b00), .quad_dir(2'b00), .tick(dial_tick2), .stick_en(1'b1), .stick(16'd0), .dpad({2'b00, joystick_2[1:0]}),
 	.x(dial_p3), .y(dial_y3), .dir(dial_dir3));
 ctl_trackball #(.CW(8), .OUT_W(8), .DPAD_STEP(1)) u_dial4(.clk(CLK_SYS), .reset(reset), .pause(pause_cpu), .rev(2'b01),
-	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_3),
+	.unit_sh(2'd0), .base_sh(4'd0), .speed(2'd0), .osd_sens(status[93:91]), .sens_fast(status[94]), .mouse_ev(1'b0), .mouse_dx(10'd0), .mouse_dy(10'd0), .spinner(spinner_3),
 	.quad_ce(2'b00), .quad_dir(2'b00), .tick(dial_tick2), .stick_en(1'b1), .stick(16'd0), .dpad({2'b00, joystick_3[1:0]}),
 	.x(dial_p4), .y(dial_y4), .dir(dial_dir4));
 
